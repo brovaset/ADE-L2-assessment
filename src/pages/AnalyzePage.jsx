@@ -50,8 +50,18 @@ function AnalysisResultsPanel({ results, aiStatus, aiError, isAiLoading, canCopy
       <div className="grid grid-cols-2 gap-3 mb-4">
         <div>
           <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">Category</div>
-          <div className="inline-block bg-blue-100 text-blue-800 px-3 py-1.5 rounded-lg text-sm font-semibold">
-            {results.category}
+          <div className="flex flex-wrap gap-2">
+            <div className="inline-block bg-blue-100 text-blue-800 px-3 py-1.5 rounded-lg text-sm font-semibold">
+              {results.category}
+            </div>
+            {results.secondaryCategories?.map((secondary) => (
+              <div
+                key={secondary}
+                className="inline-block bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg text-xs font-semibold"
+              >
+                Also: {secondary}
+              </div>
+            ))}
           </div>
         </div>
         <div>
@@ -164,6 +174,14 @@ function HistoryTimeline({ history, activeTimestamp }) {
               <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full font-semibold">
                 {item.category}
               </span>
+              {item.secondaryCategories?.map((secondary) => (
+                <span
+                  key={secondary}
+                  className="text-xs bg-blue-50 text-blue-700 border border-blue-200 px-2 py-1 rounded-full font-semibold"
+                >
+                  {secondary}
+                </span>
+              ))}
               <span className={`text-xs px-2 py-1 rounded-full font-semibold ${urgencyBadgeClass(item.urgency)}`}>
                 {item.urgency}
               </span>
@@ -209,12 +227,13 @@ function AnalyzePage() {
     const timestamp = new Date().toISOString()
 
     const urgency = calculateUrgency(trimmedMessage)
-    const { category: localCategory, reasoning: localReasoning } = getLocalCategorization(trimmedMessage)
-    const recommendedAction = getRecommendedAction(localCategory)
+    const { category: localCategory, secondaryCategories: localSecondaryCategories, reasoning: localReasoning } = getLocalCategorization(trimmedMessage)
+    const recommendedAction = getRecommendedAction(localCategory, urgency, trimmedMessage)
 
     const fastTrackResult = {
       message: trimmedMessage,
       category: localCategory,
+      secondaryCategories: localSecondaryCategories,
       urgency,
       recommendedAction,
       reasoning: null,
@@ -227,15 +246,16 @@ function AnalyzePage() {
     setMessage('')
 
     fetchGroqCategorization(trimmedMessage)
-      .then(({ category, reasoning }) => {
+      .then(({ category, secondaryCategories, reasoning }) => {
         if (requestId !== requestIdRef.current) return
 
         finalizeAnalysis(
           {
             message: trimmedMessage,
             category,
+            secondaryCategories,
             urgency,
-            recommendedAction: getRecommendedAction(category),
+            recommendedAction: getRecommendedAction(category, urgency, trimmedMessage),
             reasoning,
             timestamp,
           },
@@ -249,6 +269,7 @@ function AnalyzePage() {
           {
             message: trimmedMessage,
             category: localCategory,
+            secondaryCategories: localSecondaryCategories,
             urgency,
             recommendedAction,
             reasoning: localReasoning,
