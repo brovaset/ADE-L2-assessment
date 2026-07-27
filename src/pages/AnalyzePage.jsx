@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
 import ReactMarkdown from 'react-markdown'
-import { fetchGroqCategorization, getLocalCategorization } from '../utils/llmHelper'
+import { fetchGroqCategorization, getLocalCategorization, isGroqConfigured } from '../utils/llmHelper'
 import { calculateUrgency } from '../utils/urgencyScorer'
 import { getRecommendedAction } from '../utils/templates'
 
@@ -21,7 +21,7 @@ function urgencyBadgeClass(urgency) {
   return 'bg-green-200 text-green-900'
 }
 
-function AnalysisResultsPanel({ results, aiStatus, aiError, isAiLoading, canCopyResults, onCopy }) {
+function AnalysisResultsPanel({ results, aiStatus, aiError, isAiLoading, canCopyResults, onCopy, groqEnabled }) {
   if (!results) {
     return (
       <div className="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center">
@@ -80,7 +80,9 @@ function AnalysisResultsPanel({ results, aiStatus, aiError, isAiLoading, canCopy
       </div>
 
       <div>
-        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">AI Insights</div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">
+          {groqEnabled ? 'AI Insights' : 'Triage Reasoning'}
+        </div>
         <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
           {isAiLoading && (
             <div className="space-y-2 animate-pulse" aria-live="polite" aria-busy="true">
@@ -240,10 +242,27 @@ function AnalyzePage() {
       timestamp,
     }
 
+    setMessage('')
+
+    if (!isGroqConfigured()) {
+      finalizeAnalysis(
+        {
+          message: trimmedMessage,
+          category: localCategory,
+          secondaryCategories: localSecondaryCategories,
+          urgency,
+          recommendedAction,
+          reasoning: localReasoning,
+          timestamp,
+        },
+        'complete'
+      )
+      return
+    }
+
     setResults(fastTrackResult)
     setAiStatus('loading')
     setAiError(null)
-    setMessage('')
 
     fetchGroqCategorization(trimmedMessage)
       .then(({ category, secondaryCategories, reasoning }) => {
@@ -357,6 +376,7 @@ function AnalyzePage() {
               isAiLoading={isAiLoading}
               canCopyResults={canCopyResults}
               onCopy={handleCopyResults}
+              groqEnabled={isGroqConfigured()}
             />
 
             <section>
