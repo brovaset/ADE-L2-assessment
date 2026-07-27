@@ -122,7 +122,8 @@ export function getLocalCategorization(message) {
     lowerMessage.includes('bug') || lowerMessage.includes('error') ||
     lowerMessage.includes('broken') || lowerMessage.includes('not working') ||
     lowerMessage.includes('crash') || lowerMessage.includes('down') ||
-    lowerMessage.includes('server') || lowerMessage.includes('loading') ||
+    lowerMessage.includes('server') || lowerMessage.includes('database') ||
+    lowerMessage.includes('connection') || lowerMessage.includes('loading') ||
     lowerMessage.includes('slow') || lowerMessage.includes('issue') ||
     (lowerMessage.includes('problem') && !lowerMessage.includes('no problem'))
   ) {
