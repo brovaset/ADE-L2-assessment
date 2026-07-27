@@ -29,11 +29,17 @@ const INQUIRY_KEYWORDS = [
 
 let groqClient = null;
 
-function getGroqClient() {
+export function isGroqConfigured() {
   const apiKey = import.meta.env.VITE_GROQ_API_KEY;
-  if (!apiKey || apiKey === 'your_groq_api_key_here') {
+  return Boolean(apiKey && apiKey !== 'your_groq_api_key_here');
+}
+
+function getGroqClient() {
+  if (!isGroqConfigured()) {
     return null;
   }
+
+  const apiKey = import.meta.env.VITE_GROQ_API_KEY;
 
   if (!groqClient) {
     groqClient = new Groq({
