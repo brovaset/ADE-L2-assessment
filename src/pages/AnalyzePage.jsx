@@ -2,18 +2,9 @@ import { useState, useRef } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { fetchGroqCategorization, getLocalCategorization, isGroqConfigured } from '../utils/llmHelper'
 import { calculateUrgency } from '../utils/urgencyScorer'
-import { getRecommendedAction } from '../utils/templates'
-
-function loadHistory() {
-  return JSON.parse(localStorage.getItem('triageHistory') || '[]')
-}
-
-function appendToHistory(record) {
-  const history = loadHistory()
-  history.push(record)
-  localStorage.setItem('triageHistory', JSON.stringify(history))
-  return history
-}
+import { getRecommendedAction, shouldEscalate } from '../utils/templates'
+import { validateMessage } from '../utils/messageValidation'
+import { appendToHistory, loadHistory } from '../utils/historyStore'
 
 function urgencyBadgeClass(urgency) {
   if (urgency === 'High') return 'bg-red-200 text-red-900'
@@ -74,6 +65,11 @@ function AnalysisResultsPanel({ results, aiStatus, aiError, isAiLoading, canCopy
 
       <div className="mb-4">
         <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">Recommended Action</div>
+        {shouldEscalate(results.category, results.urgency, results.message) && (
+          <div className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+            Escalate immediately — this message needs priority routing.
+          </div>
+        )}
         <div className="bg-purple-50 border border-purple-200 rounded-lg p-3">
           <p className="text-sm text-gray-800">{results.recommendedAction}</p>
         </div>
@@ -130,6 +126,9 @@ function AnalysisResultsPanel({ results, aiStatus, aiError, isAiLoading, canCopy
         >
           📋 Copy Results
         </button>
+        {copyNotice && (
+          <span className="ml-3 text-sm text-green-700" role="status">{copyNotice}</span>
+        )}
       </div>
     </div>
   )
@@ -189,6 +188,11 @@ function HistoryTimeline({ history, activeTimestamp }) {
               </span>
             </div>
             <p className="text-xs text-gray-600 mt-2 line-clamp-2">{item.recommendedAction}</p>
+            {shouldEscalate(item.category, item.urgency, item.message) && (
+              <span className="inline-block mt-2 text-xs font-semibold text-red-700 bg-red-100 px-2 py-1 rounded-full">
+                Escalate
+              </span>
+            )}
           </div>
         )
       })}
@@ -209,6 +213,8 @@ function AnalyzePage() {
   const [aiStatus, setAiStatus] = useState('idle')
   const [aiError, setAiError] = useState(null)
   const [history, setHistory] = useState(loadHistory)
+  const [validationError, setValidationError] = useState(null)
+  const [copyNotice, setCopyNotice] = useState('')
   const requestIdRef = useRef(0)
 
   const finalizeAnalysis = (finalized, status, errorMessage = null) => {
@@ -220,10 +226,14 @@ function AnalyzePage() {
 
   const handleAnalyze = () => {
     const trimmedMessage = message.trim()
-    if (!trimmedMessage) {
-      alert('Please enter a message to analyze')
+    const validation = validateMessage(trimmedMessage)
+
+    if (!validation.valid) {
+      setValidationError(validation.error)
       return
     }
+
+    setValidationError(null)
 
     const requestId = ++requestIdRef.current
     const timestamp = new Date().toISOString()
@@ -306,6 +316,7 @@ function AnalyzePage() {
     setResults(null)
     setAiStatus('idle')
     setAiError(null)
+    setValidationError(null)
   }
 
   const isAiLoading = aiStatus === 'loading'
@@ -315,7 +326,8 @@ function AnalyzePage() {
     if (!results) return
     const text = `Category: ${results.category}\nUrgency: ${results.urgency}\nRecommendation: ${results.recommendedAction}\n\nReasoning: ${results.reasoning || aiError || 'Pending AI analysis'}`
     navigator.clipboard.writeText(text)
-    alert('Results copied to clipboard!')
+    setCopyNotice('Results copied to clipboard.')
+    setTimeout(() => setCopyNotice(''), 2000)
   }
 
   return (
@@ -336,10 +348,22 @@ function AnalyzePage() {
             </label>
             <textarea
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => {
+                setMessage(e.target.value)
+                if (validationError) setValidationError(null)
+              }}
               placeholder="Paste customer message here..."
-              className="flex-1 min-h-[240px] w-full border border-gray-300 rounded-lg p-3 resize-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className={`flex-1 min-h-[240px] w-full border rounded-lg p-3 resize-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                validationError ? 'border-red-400' : 'border-gray-300'
+              }`}
+              aria-invalid={Boolean(validationError)}
+              aria-describedby={validationError ? 'message-validation-error' : undefined}
             />
+            {validationError && (
+              <p id="message-validation-error" className="text-sm text-red-600 mt-2" role="alert">
+                {validationError}
+              </p>
+            )}
             <div className="text-sm text-gray-500 mt-2">
               {message.length} characters
             </div>

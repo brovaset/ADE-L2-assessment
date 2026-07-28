@@ -1,23 +1,22 @@
-import { Link } from 'react-router-dom'
-import { useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { getHistoryStats } from '../utils/historyStore'
+import { exampleMessages } from '../data/exampleMessages'
 
 function HomePage() {
-  const [stats] = useState(() => {
-    const history = JSON.parse(localStorage.getItem('triageHistory') || '[]')
-    const today = new Date().toDateString()
-    const todayCount = history.filter(item =>
-      new Date(item.timestamp).toDateString() === today
-    ).length
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [{ stats, recentActivity }, setPageData] = useState(getHistoryStats)
 
-    return {
-      total: history.length,
-      today: todayCount
-    }
-  })
-  const [recentActivity] = useState(() => {
-    const history = JSON.parse(localStorage.getItem('triageHistory') || '[]')
-    return history.slice(-3).reverse()
-  })
+  useEffect(() => {
+    setPageData(getHistoryStats())
+  }, [location.key])
+
+  const handleTryExample = () => {
+    const random = exampleMessages[Math.floor(Math.random() * exampleMessages.length)]
+    localStorage.setItem('exampleMessage', random)
+    navigate('/analyze')
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -71,21 +70,12 @@ function HomePage() {
           </Link>
 
           <button
-            onClick={() => {
-              const examples = [
-                "Our payment failed and we can't access our account",
-                "The dashboard is loading very slowly",
-                "Can you add a dark mode feature?"
-              ]
-              const random = examples[Math.floor(Math.random() * examples.length)]
-              localStorage.setItem('exampleMessage', random)
-              window.location.href = '/analyze'
-            }}
-            className="bg-orange-600 text-white rounded-lg p-6 hover:bg-orange-700 transition"
+            onClick={handleTryExample}
+            className="bg-orange-600 text-white rounded-lg p-6 hover:bg-orange-700 transition text-left"
           >
             <div className="text-2xl mb-2">🎯</div>
             <div className="font-semibold mb-1">Try Example</div>
-            <div className="text-sm text-orange-100">Use a sample message</div>
+            <div className="text-sm text-orange-100">Use a sample message from the README</div>
           </button>
         </div>
 
@@ -94,15 +84,15 @@ function HomePage() {
           <div className="bg-white rounded-lg shadow-md p-6">
             <h2 className="text-xl font-bold text-gray-900 mb-4">Recent Activity</h2>
             <div className="space-y-3">
-              {recentActivity.map((item, index) => (
-                <div key={index} className="border-l-4 border-blue-500 pl-4 py-2">
+              {recentActivity.map((item) => (
+                <div key={item.timestamp} className="border-l-4 border-blue-500 pl-4 py-2">
                   <div className="flex items-center justify-between">
                     <div className="flex-1">
                       <div className="text-sm text-gray-500">
                         {new Date(item.timestamp).toLocaleString()}
                       </div>
                       <div className="text-gray-700 truncate">
-                        "{item.message.substring(0, 60)}..."
+                        "{item.message.substring(0, 60)}{item.message.length > 60 ? '...' : ''}"
                       </div>
                       <div className="flex items-center space-x-2 mt-1">
                         <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
