@@ -1,23 +1,29 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
+import { isGroqConfigured } from '../utils/llmHelper'
+import { shouldEscalate } from '../utils/templates'
+import { loadHistory, saveHistory } from '../utils/historyStore'
 
 function HistoryPage() {
-  const [history, setHistory] = useState(() =>
-    JSON.parse(localStorage.getItem('triageHistory') || '[]')
-  )
+  const location = useLocation()
+  const [history, setHistory] = useState(loadHistory)
   const [filter, setFilter] = useState('all')
   const [expandedIndex, setExpandedIndex] = useState(null)
 
+  useEffect(() => {
+    setHistory(loadHistory())
+  }, [location.key])
+
   const clearHistory = () => {
     if (window.confirm('Are you sure you want to clear all history?')) {
-      localStorage.setItem('triageHistory', '[]')
+      saveHistory([])
       setHistory([])
     }
   }
 
-  const sortedHistory = [...history].sort((a, b) => 
-    a.message.localeCompare(b.message)
+  const sortedHistory = [...history].sort(
+    (a, b) => new Date(b.timestamp) - new Date(a.timestamp)
   )
   
   const filteredHistory = filter === 'all' 
@@ -93,14 +99,14 @@ function HistoryPage() {
         )}
 
         <div className="space-y-4">
-          {filteredHistory.map((item, index) => (
+          {filteredHistory.map((item) => (
             <div
-              key={index}
+              key={item.timestamp}
               className="bg-white rounded-lg shadow-md overflow-hidden"
             >
               <div
                 className="p-4 cursor-pointer hover:bg-gray-50"
-                onClick={() => setExpandedIndex(expandedIndex === index ? null : index)}
+                onClick={() => setExpandedIndex(expandedIndex === item.timestamp ? null : item.timestamp)}
               >
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
@@ -110,10 +116,18 @@ function HistoryPage() {
                     <div className="text-gray-800 font-medium mb-2">
                       "{item.message.substring(0, 100)}{item.message.length > 100 ? '...' : ''}"
                     </div>
-                    <div className="flex items-center space-x-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs bg-blue-100 text-blue-800 px-3 py-1 rounded-full font-semibold">
                         {item.category}
                       </span>
+                      {item.secondaryCategories?.map((secondary) => (
+                        <span
+                          key={secondary}
+                          className="text-xs bg-blue-50 text-blue-700 border border-blue-200 px-2 py-1 rounded-full font-semibold"
+                        >
+                          {secondary}
+                        </span>
+                      ))}
                       <span className={`text-xs px-3 py-1 rounded-full font-semibold ${
                         item.urgency === 'High' ? 'bg-red-200 text-red-900' :
                         item.urgency === 'Medium' ? 'bg-yellow-200 text-yellow-900' :
@@ -121,15 +135,20 @@ function HistoryPage() {
                       }`}>
                         {item.urgency} Urgency
                       </span>
+                      {shouldEscalate(item.category, item.urgency, item.message) && (
+                        <span className="text-xs font-semibold text-red-700 bg-red-100 px-2 py-1 rounded-full">
+                          Escalate
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="text-gray-400 ml-4">
-                    {expandedIndex === index ? '▲' : '▼'}
+                    {expandedIndex === item.timestamp ? '▲' : '▼'}
                   </div>
                 </div>
               </div>
 
-              {expandedIndex === index && (
+              {expandedIndex === item.timestamp && (
                 <div className="border-t border-gray-200 p-4 bg-gray-50">
                   <div className="space-y-3">
                     <div>
@@ -145,11 +164,13 @@ function HistoryPage() {
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs font-semibold text-gray-600 mb-1">AI Reasoning</div>
+                      <div className="text-xs font-semibold text-gray-600 mb-1">
+                        {isGroqConfigured() ? 'AI Reasoning' : 'Triage Reasoning'}
+                      </div>
                       <div className="bg-white p-3 rounded border border-gray-200">
                         <div className="prose prose-sm max-w-none text-gray-700">
                           <ReactMarkdown>
-                            {item.reasoning}
+                            {item.reasoning || 'No reasoning recorded.'}
                           </ReactMarkdown>
                         </div>
                       </div>

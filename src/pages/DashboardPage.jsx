@@ -1,38 +1,14 @@
-import { useState } from 'react'
-
-function getDashboardData() {
-  const history = JSON.parse(localStorage.getItem('triageHistory') || '[]')
-  const today = new Date().toDateString()
-  const todayMessages = history.filter(item =>
-    new Date(item.timestamp).toDateString() === today
-  )
-
-  const highUrgency = history.filter(h => h.urgency === 'High').length
-  const totalDays = history.length > 0 ? 7 : 1
-
-  const stats = {
-    total: history.length,
-    today: todayMessages.length,
-    highUrgencyPercent: history.length > 0 ? Math.round((highUrgency / history.length) * 100) : 0,
-    avgPerDay: Math.round(history.length / totalDays)
-  }
-
-  const categories = {}
-  history.forEach(item => {
-    categories[item.category] = (categories[item.category] || 0) + 1
-  })
-  const categoryData = Object.entries(categories).map(([name, count]) => ({ name, count }))
-
-  const urgencyData = { High: 0, Medium: 0, Low: 0 }
-  history.forEach(item => {
-    urgencyData[item.urgency] = (urgencyData[item.urgency] || 0) + 1
-  })
-
-  return { stats, categoryData, urgencyData }
-}
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { getHistoryStats } from '../utils/historyStore'
 
 function DashboardPage() {
-  const [{ stats, categoryData, urgencyData }] = useState(getDashboardData)
+  const location = useLocation()
+  const [{ stats, categoryData, urgencyData }, setDashboardData] = useState(getHistoryStats)
+
+  useEffect(() => {
+    setDashboardData(getHistoryStats())
+  }, [location.key])
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
